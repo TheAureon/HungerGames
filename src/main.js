@@ -1,6 +1,6 @@
 // Input, camera, interface and saved progress.
 import * as THREE from 'three';
-import { Game, TIDES } from './game.js';
+import { Game } from './game.js';
 import { ITEMS, PERKS, ICONS } from './items.js';
 import { clamp, lerp } from './world.js';
 import { startAudio, setVolume, setStorm, sfx } from './audio.js';
@@ -23,11 +23,12 @@ const keys = new Set(), move = { x: 0, z: 0 }; let atkHeld = false, guardHeld = 
 const camPos = new THREE.Vector3(), look = new THREE.Vector3(), focus = new THREE.Vector3(), ray = new THREE.Vector3();
 
 function newGame(o) { game?.dispose(); watch = null; ended = false; keys.clear(); atkHeld = guardHeld = false; move.x = move.z = 0; game = new Game(scene, { seed: Math.random() * 1e9 | 0, ...o }, onEvent); window.__game = game; }
-function start(practice) {
-  startAudio(); setVolume(save.vol); sfx('click'); newGame({ perks: save.perks, practice }); state = 'play'; ['menu', 'end', 'pause', 'watch'].forEach(i => show(i, false)); show('hud'); show('touch', touch); show('tide', !practice); show('aim'); $('feed').textContent = ''; $('count').textContent = practice ? '' : '6';
-  if (practice) banner('Practice yard. Nothing here can put you out'); lock();
+function start(hall) {
+  const practice = hall;
+  startAudio(); setVolume(save.vol); sfx('click'); newGame({ perks: hall ? [] : save.perks, mode: hall ? 'hall' : 'match' }); state = 'play'; ['menu', 'end', 'pause', 'watch'].forEach(i => show(i, false)); show('hud'); show('touch', touch); show('sky', !practice); show('aim'); $('feed').textContent = ''; $('count').textContent = practice ? '' : '6';
+  if (practice) banner('The ferry house. Try the weapons, then board the ferry on the jetty'); lock();
 }
-function menu() { state = 'menu'; document.exitPointerLock?.(); newGame({ practice: true }); game.hour = 18.3; ['hud', 'touch', 'end', 'pause'].forEach(i => show(i, false)); show('menu'); drawMenu(); }
+function menu() { state = 'menu'; document.exitPointerLock?.(); newGame({ mode: 'menu' }); game.hour = 18.9; ['hud', 'touch', 'end', 'pause'].forEach(i => show(i, false)); show('menu'); drawMenu(); }
 function lock() { if (!touch) { try { $('view').requestPointerLock()?.catch?.(() => {}); } catch { /* look still works without the lock */ } } }
 function pause(on) { if (on && state === 'play') { state = 'pause'; $('p-title').textContent = 'Paused'; show('quit'); show('pause'); document.exitPointerLock?.(); atkHeld = guardHeld = false; keys.clear(); } else if (!on && state === 'pause') { state = 'play'; show('pause', false); lock(); } else if (!on) show('pause', false); }
 
@@ -44,7 +45,8 @@ const view = () => watch || game.player, dist = o => o ? Math.hypot(o.x - view()
 function onEvent(e, d) {
   if (state === 'menu' || !game && e !== 'sfx') return;
   if (e === 'sfx') sfx(d.name, dist(d.at)); else if (e === 'toast') toast(d); else if (e === 'banner') banner(d);
-  else if (e === 'tide') { banner(d > 24 ? 'The last tide. Nothing stays dry' : 'The tide is rising. Get uphill'); sfx('tide'); }
+  else if (e === 'board') setTimeout(() => start(false));
+  else if (e === 'trial') { const best = d.won && (!save.bells || d.time < save.bells); if (d.won) { if (!save.bells) save.xp += 40; if (best) save.bells = d.time; store(); } sfx(d.won ? 'win' : 'lose'); banner(d.won ? `All 12 bells in ${d.time.toFixed(1)} seconds${best ? ', your best yet' : ''}` : `Out of time with ${d.hits} of 12 bells`); }
   else if (e === 'count') { $('count').textContent = d || ''; sfx(d ? 'tick' : 'go'); }
   else if (e === 'hitmark') { $('aim').classList.add('hit'); clearTimeout(timers.h); timers.h = setTimeout(() => $('aim').classList.remove('hit'), 110); }
   else if (e === 'hurt') { if (d.from) { sfx('hurt'); if (!calm) shake = Math.min(0.5, shake + d.dmg / 60); } $('red').style.opacity = Math.min(1, +$('red').style.opacity + d.dmg / 30); }
@@ -55,11 +57,11 @@ function onEvent(e, d) {
 }
 function finish(won) {
   if (ended) return; ended = true; const p = game.player, g = game, place = won ? 1 : p.place, before = level(), xp = p.kills * 20 + Math.round((16 - place) * 5) + (won ? 60 : 0); save.xp += xp; if (won) save.wins++; store(); sfx(won ? 'win' : 'lose');
-  $('e-title').textContent = won ? 'Last flame lit' : 'Your flame is out'; $('e-text').textContent = won ? 'The Great Lamp is burning again, and it burns for you.' : p.killer ? `${p.killer.name[0].toUpperCase() + p.killer.name.slice(1)} got you.` : `You were lost to ${p.cause}.`;
+  $('e-title').textContent = won ? 'Last flame lit' : 'Your flame is out'; $('e-text').textContent = won ? 'The Great Lamp is burning again, and everyone on the moor can see whose it is.' : p.killer ? `${p.killer.name[0].toUpperCase() + p.killer.name.slice(1)} got you.` : `You were lost to ${p.cause}.`;
   $('e-place').textContent = place; $('e-kills').textContent = p.kills; const t = Math.floor(g.time); $('e-time').textContent = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; $('e-xp').textContent = `+${xp} experience` + (level() > before ? `. You reached level ${level()}` : '');
   show('spectate', !won); setTimeout(() => { if (game === g && state === 'play') { state = 'end'; show('end'); show('touch', false); document.exitPointerLock?.(); } }, won ? 3500 : 1800);
 }
-function cycle(n) { const L = game.alive(); if (!L.length) return; const i = L.indexOf(watch); watch = L[(i + n + L.length) % L.length]; $('w-name').textContent = watch.name; }
+function cycle(n) { const L = game.alive(); if (!L.length) return; const i = L.indexOf(watch); game.resting = false; watch = L[(i + n + L.length) % L.length]; $('w-name').textContent = watch.name; }
 
 $('play').onclick = $('again').onclick = () => start(false); $('practice').onclick = () => start(true); $('home').onclick = $('w-leave').onclick = $('quit').onclick = menu; $('resume').onclick = () => pause(false);
 $('open-set').onclick = () => { $('p-title').textContent = 'Settings'; show('quit', false); show('pause'); };
@@ -80,7 +82,7 @@ const dodge = () => { const w = wish(); game.dodge(game.player, w.x, w.z); };
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (state === 'pause') pause(false); else pause(true); return; }
   if (state !== 'play') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
-  keys.add(e.code); if (e.code === 'Space') jump = true; else if (e.code === 'KeyE') game.interact(); else if (e.code === 'KeyQ') dodge(); else if (e.code === 'KeyG') game.dropHeld(); else if (/^Digit[1-6]$/.test(e.code)) slot(+e.code[5] - 1);
+  keys.add(e.code); if (e.code === 'Space') jump = true; else if (e.code === 'KeyE') game.interact(); else if (e.code === 'KeyQ') dodge(); else if (e.code === 'KeyG') game.dropHeld(); else if (e.code === 'KeyC') game.crouch(); else if (e.code === 'KeyR') game.rest(); else if (e.code === 'KeyF') { game.lit = !game.lit; sfx('click'); } else if (/^Digit[1-6]$/.test(e.code)) slot(+e.code[5] - 1);
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); atkHeld = guardHeld = false; });
 document.addEventListener('pointerlockchange', () => { if (!locked() && state === 'play' && hadLock) pause(true); hadLock = locked(); }); let hadLock = false;
@@ -97,20 +99,20 @@ for (const n of ['touchend', 'touchcancel']) $('view').addEventListener(n, e => 
 const stick = $('stick'), nub = stick.firstChild; const setStick = e => { const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - 60) / 50, y = (e.clientY - r.top - 60) / 50; const l = Math.hypot(x, y); touchRun = l > 1.25; if (l > 1) { x /= l; y /= l; } move.x = x; move.z = y; nub.style.transform = `translate(${x * 36}px,${y * 36}px)`; };
 stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); setStick(e); }; stick.onpointermove = e => { if (stick.hasPointerCapture(e.pointerId)) setStick(e); }; stick.onpointerup = stick.onpointercancel = () => { move.x = move.z = 0; touchRun = false; nub.style.transform = ''; };
 const hold = (id, f) => { $(id).onpointerdown = () => f(true); $(id).onpointerup = $(id).onpointercancel = $(id).onpointerleave = () => f(false); }; hold('t-atk', v => atkHeld = v); hold('t-guard', v => guardHeld = v);
-$('t-use').onclick = () => game.interact(); $('t-dodge').onclick = dodge; $('t-jump').onclick = () => jump = true; $('t-pause').onclick = () => pause(true);
+$('t-use').onclick = () => game.interact(); $('t-dodge').onclick = dodge; $('t-jump').onclick = () => jump = true; $('t-crouch').onclick = () => game.crouch(); $('t-rest').onclick = () => game.rest(); $('t-lamp').onclick = () => game.lit = !game.lit; $('t-pause').onclick = () => pause(true);
 
 function drawHud(dt) {
   const p = game.player, v = view(), G = (id, t) => { const e = $(id); if (e._t !== t) { e._t = t; e.innerHTML = t; } };
-  G('alive', game.practice ? 'Practice' : `${game.alive().length} still lit`);
+  G('alive', game.practice ? (game.trial ? `${game.trial.hits} of 12 bells, ${Math.max(0, Math.ceil(game.trial.t))}s` : 'Ferry house') : `${game.alive().length} still lit`);
   for (const k of ['hp', 'stam', 'food', 'water']) $('v-' + k).style.width = clamp(k === 'hp' ? p.hp / p.max * 100 : p[k], 0, 100) + '%';
-  $('red').style.opacity = Math.max(p.alive && p.hp < 28 && !game.practice ? 0.4 : 0, $('red').style.opacity - dt * 1.6); show('vitals', p.alive); show('bag', p.alive); show('held', p.alive);
-  G('mood', [p.bleed > 0 && 'Bleeding', p.depth > 1.1 && 'Drowning', p.cold ? 'Cold' : p.wet > 0.4 && 'Wet', p.warm && 'Warm', p.food < 25 && 'Hungry', p.water < 25 && 'Thirsty'].filter(Boolean).join(', '));
+  $('red').style.opacity = Math.max(p.alive && p.hp < 28 && !game.practice ? 0.4 : 0, $('red').style.opacity - dt * 1.6); show('vitals', p.alive); $('sleep').style.opacity = game.resting ? 0.86 : 0; for (const k of ['v-food', 'v-water']) $(k).closest('div').hidden = game.practice; show('bag', p.alive); show('held', p.alive);
+  G('mood', [game.hidden(p) ? 'Hidden' : p.crouch && 'Crouching', !game.lit && 'Lantern shuttered', p.tired > 60 && 'Tired', p.bleed > 0 && 'Bleeding', p.depth > 1.1 && 'Drowning', p.cold ? 'Cold' : p.wet > 0.4 && 'Wet', p.warm && 'Warm', p.food < 25 && 'Hungry', p.water < 25 && 'Thirsty'].filter(Boolean).join(', '));
   p.slots.forEach((s, i) => { const b = $('slot-' + i); G('slot-' + i, `<em>${i + 1}</em>` + (s ? ICONS[s.id] + (ITEMS[s.id].kind !== 'melee' ? `<small>${s.n}</small>` : '') : '')); b.setAttribute('aria-pressed', p.sel === i); });
   const h = p.slots[p.sel], d = h ? ITEMS[h.id] : ITEMS.fists; G('held', d.name + (d.tip ? `<span>${d.tip}</span>` : ''));
   const n = state === 'play' && game.count <= 0 ? game.nearest() : null; show('prompt', !!n); if (n) G('prompt', (touch ? '' : '<kbd>E</kbd>') + n.label);
   if (!game.practice) {
-    const Y = y => 84 - clamp(y / 23, 0, 1.2) * 61, t = game.nextTide(); $('water').setAttribute('y', Y(game.world.tide)); $('next').setAttribute('y', t ? Y(t.level) : 84); $('me').setAttribute('transform', `translate(12 ${Y(Math.max(0, v.y))})`);
-    G('tideT', !t ? 'High water' : t.rising ? 'Rising' : `Tide in ${Math.ceil(t.in)}s`); const H = game.hour | 0; G('clock', `${H % 12 || 12}:${String((game.hour % 1) * 60 / 10 | 0)}0 ${H < 12 ? 'am' : 'pm'}`);
+    const H = game.hour | 0, day = game.hour >= 6 && game.hour < 20, A = (day ? (game.hour - 6) / 14 : ((game.hour + 4) % 24) / 10) * Math.PI, o = $('orb'); o.setAttribute('cx', 46 - Math.cos(A) * 36); o.setAttribute('cy', 46 - Math.sin(A) * 36); o.setAttribute('fill', day ? '#e0a04a' : '#b9cdd6');
+    G('skyT', game.blaze ? 'Moor fire' : game.stormOn ? 'Storm' : game.fog ? 'Fog' : day ? 'Day' : 'Night'); G('clock', `${H % 12 || 12}:${String((game.hour % 1) * 60 / 10 | 0)}0 ${H < 12 ? 'am' : 'pm'}`);
   }
   const marks = [['N', Math.PI * 0, 1], ['E', -Math.PI / 2, 1], ['S', Math.PI, 1], ['W', Math.PI / 2, 1]], to = (o, s, c) => marks.push([s, Math.atan2(v.x - o.x, v.z - o.z), 0, c]);
   if (Math.hypot(v.x, v.z) > 20) to({ x: 0, z: 0 }, 'Lamp', '#ffc14d'); game.drops?.forEach(c => { if (!c.open) to(c, 'Barrel', '#ff9a78'); });
@@ -120,14 +122,14 @@ function drawHud(dt) {
 
 function camera(dt) {
   const G = game, W = G.world;
-  if (state === 'menu') { menuT += dt * (calm ? 0 : 0.03); focus.set(0, 27, 0); cam.position.set(Math.sin(menuT + 2.2) * 62, 36, Math.cos(menuT + 2.2) * 62); cam.lookAt(-Math.cos(menuT + 2.2) * 14, 28, Math.sin(menuT + 2.2) * 14); lamp.intensity = 0; return; }
+  if (state === 'menu') { menuT += dt * (calm ? 0 : 0.03); const a = menuT + 2.2, mx = Math.sin(a) * 34, mz = Math.cos(a) * 34; focus.set(0, 13, 0); cam.position.set(mx, Math.max(W.height(mx, mz), 0) + 3.4, mz); cam.lookAt(-Math.cos(a) * 12, 21, Math.sin(a) * 12); lamp.intensity = 0; return; }
   const v = view(); if (watch && !calm) G.camYaw += dt * 0.12; if (watch) G.camPitch = lerp(G.camPitch, -0.25, dt);
-  focus.set(v.x, v.y, v.z); const y = G.camYaw, pt = G.camPitch, s = watch ? 0 : 0.85, D = watch ? 8 : 5.4; look.set(v.x + Math.cos(y) * s, v.y + 2.2, v.z - Math.sin(y) * s);
+  focus.set(v.x, v.y, v.z); const y = G.camYaw, pt = G.camPitch, s = watch ? 0 : 0.7, D = watch ? 7 : 4.3; G.focus = v; look.set(v.x + Math.cos(y) * s, v.y + 1.85 - (v.low || 0) * 0.5, v.z - Math.sin(y) * s);
   const fx = -Math.sin(y) * Math.cos(pt), fy = Math.sin(pt), fz = -Math.cos(y) * Math.cos(pt); let d = D;
   for (let i = 1; i <= 12; i++) { const q = i / 12 * D, x = look.x - fx * q, z = look.z - fz * q, Y = look.y - fy * q; if (Y < Math.max(W.height(x, z), W.tide) + 0.35 || W.obstacles.some(o => Math.abs(o.x - x) < 5 && o.r > 0.6 && Math.hypot(o.x - x, o.z - z) < o.r + 0.2 && Y < W.height(o.x, o.z) + o.h)) { d = Math.max(0.9, q - D / 12); break; } }
   G.camD = lerp(G.camD ?? D, d, Math.min(1, dt * (d < (G.camD ?? D) ? 25 : 5))); d = G.camD; camPos.set(look.x - fx * d, look.y - fy * d, look.z - fz * d); shake = Math.max(0, shake - dt * 1.6); if (shake) camPos.add(ray.set(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(shake * 0.5));
   cam.position.copy(camPos); cam.lookAt(camPos.x + fx * 10, camPos.y + fy * 10, camPos.z + fz * 10);
-  lamp.position.set(v.x, v.y + 2.4, v.z); lamp.intensity = v.alive ? (G.hour > 19 || G.hour < 7 || G.storm > 0.5 ? 26 : 5) * (0.4 + 0.6 * v.hp / v.max) : 0;
+  lamp.position.set(v.x - Math.cos(y) * 0.6, v.y + 1.5, v.z + Math.sin(y) * 0.6); lamp.intensity = v.alive && (watch || G.lit) ? (G.hour > 19 || G.hour < 7 ? 15 : 4) * (0.4 + 0.6 * v.hp / v.max) : 0;
 }
 
 let last = performance.now(), stormSet = -1;
@@ -135,11 +137,11 @@ function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(0.1, (now - last) / 1000); last = now; if (document.hidden) return;
   if (state === 'play' || state === 'watch' || state === 'end') {
     const p = game.player; if (keys.has('ArrowLeft')) game.camYaw += real * 2.2; if (keys.has('ArrowRight')) game.camYaw -= real * 2.2;
-    const n = Math.max(1, Math.ceil(real / 0.034)), dt = real / n;
-    for (let i = 0; i < n; i++) { const w = state === 'play' ? wish() : { x: 0, z: 0 }; Object.assign(w, { sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun, guard: guardHeld && state === 'play', jump }); jump = false; if (p.atk || w.guard || atkHeld) w.face = game.camYaw; if (atkHeld && state === 'play' && p.alive && !p.atk) { if (p.slots[p.sel] && ITEMS[p.slots[p.sel].id].kind === 'use') atkHeld = false; game.act(p, aimPoint); } game.step(dt, w); }
+    const span = real * (game.resting ? 5 : 1), n = Math.max(1, Math.ceil(span / 0.034)), dt = span / n;
+    for (let i = 0; i < n; i++) { const w = state === 'play' ? wish() : { x: 0, z: 0 }; Object.assign(w, { sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') || touchRun, guard: guardHeld && state === 'play', jump }); jump = false; if (w.x || w.z || atkHeld) game.wake(p); if (p.atk || w.guard || atkHeld) w.face = game.camYaw; if (atkHeld && state === 'play' && p.alive && !p.atk) { if (p.slots[p.sel] && ITEMS[p.slots[p.sel].id].kind === 'use') atkHeld = false; game.act(p, aimPoint); } game.step(dt, w); }
     drawHud(real); if (Math.abs(stormSet - game.storm) > 0.1) { stormSet = game.storm; setStorm(stormSet); }
   }
   if (state !== 'pause') { camera(real); game.world.update(real, now / 1000, game.hour, game.storm, focus, calm ? 0 : game.flash); }
   renderer.render(scene, cam);
 }
-window.__ew = { start, menu, TIDES, state: () => state, Game, scene, THREE }; menu(); requestAnimationFrame(frame);
+window.__ew = { start, menu, state: () => state, Game, scene, THREE }; menu(); requestAnimationFrame(frame);

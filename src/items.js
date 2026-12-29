@@ -19,9 +19,9 @@ export const RANK = { fists: 0, hook: 1, sling: 2, boathook: 3, maul: 3 };
 
 export const PERKS = [
   { id: 'wick', level: 1, name: 'Long wick', text: 'Start with 20 more flame.' },
-  { id: 'packed', level: 1, name: 'Packed lunch', text: 'Wash ashore with two saltfruit and a full flask.' },
+  { id: 'packed', level: 1, name: 'Packed lunch', text: 'Land with two saltfruit and a full flask.' },
   { id: 'light', level: 1, name: 'Light feet', text: 'Sprinting and dodging use a third less wind.' },
-  { id: 'sealegs', level: 2, name: 'Sea legs', text: 'The sea hurts half as much and you never get cold.' },
+  { id: 'sealegs', level: 2, name: 'Sea legs', text: 'Deep water hurts far less and you never get cold.' },
   { id: 'heavy', level: 3, name: 'Heavy hand', text: 'Melee hits do 15% more damage.' },
   { id: 'ear', level: 4, name: 'Keen ear', text: 'Nearby castaways show on your compass.' },
 ];

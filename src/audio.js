@@ -5,7 +5,7 @@ export function startAudio() {
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
-    sea = noiseLoop(320, 0.12); wind = noiseLoop(900, 0.02);
+    sea = noiseLoop(260, 0.05); wind = noiseLoop(900, 0.02);
     const lfo = ctx.createOscillator(), g = ctx.createGain(); lfo.frequency.value = 0.12; g.gain.value = 0.06; lfo.connect(g).connect(sea.gain); lfo.start();
     setInterval(phrase, 7000);
   } catch { ctx = null; }

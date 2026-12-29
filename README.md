@@ -1,6 +1,8 @@
 # Emberwake
 
-A last-one-standing survival game that runs in the browser. Sixteen lantern-headed castaways land on a volcanic island, the tide keeps rising, and the last flame lit wins. You play against 15 computer opponents. Every match makes a new island.
+An original last-one-standing survival game that runs in the browser. Sixteen people are put ashore on a dark, drowned moor, each with a lantern on their belt, and the last flame lit wins. You play against 15 computer opponents. Every match makes a new moor.
+
+Crouch in thickets to hide, follow footprints, shutter your lantern at night, and rest when nobody is near. Fog, storms, moor fires and thornbacks push people together. The ferry house is a place to try weapons and the bell trial before a match.
 
 ## Play
 
@@ -12,8 +14,9 @@ Open `dist/index.html` in a browser. It is one self-contained file.
     npm run build   # writes dist/index.html
     npm test        # builds, then plays the game in a headless browser (needs Playwright with Chromium)
 
-- `src/world.js`: island, sea, sky, weather
+- `src/world.js`: the moor and the ferry house, sky, weather
+- `src/people.js`: characters, targets and beasts
 - `src/items.js`: weapons, supplies, perks
-- `src/game.js`: combat, opponents, tide, events. Match timing is in `TIDES` and `events`
+- `src/game.js`: combat, stealth, opponents, hazards. Match timing is in `EVENTS`
 - `src/main.js`, `src/index.html`: controls, camera, interface
 - `src/audio.js`: synthesised sound

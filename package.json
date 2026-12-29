@@ -1,0 +1,27 @@
+{
+  "name": "emberwake",
+  "version": "1.0.0",
+  "description": "A last-one-standing survival game in the browser",
+  "main": "src/main.js",
+  "scripts": {
+    "test": "node build.mjs && node test/play.mjs",
+    "build": "node build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheAureon/HungerGames.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/TheAureon/HungerGames/issues"
+  },
+  "homepage": "https://github.com/TheAureon/HungerGames#readme",
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

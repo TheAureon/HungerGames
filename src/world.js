@@ -1,4 +1,4 @@
-// The moor: terrain, water, trees, sky and weather. A new seed makes a new moor. Hall, below, is the ferry house.
+// The moor: terrain, water, trees, sky and weather. A new seed makes a new moor.
 import * as THREE from 'three';
 
 export const SIZE = 400, SEG = 160, SUMMIT = 13;
@@ -241,33 +241,4 @@ export class World {
     this.root.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); if (o.isInstancedMesh) o.dispose(); });
     this.sun.shadow.map?.dispose();
   }
-}
-
-// The ferry house: a timber hall on stilts where castaways wait and practise. It opens onto a jetty.
-export class Hall extends World {
-  height() { return 0; }
-  cover() { return 0; }
-  build() {
-    this.tide = -1.4; this.buildSea(); this.buildSky(); this.bounds = (x, z) => z > 17.4 ? [clamp(x, -2.6, 2.6), Math.min(z, 34)] : [clamp(x, -22.4, 22.4), Math.max(z, -16.4)];
-    const M = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, emissive: c, emissiveIntensity: e }), oak = M('#5a4433'), pale = M('#7a6047'), dark = M('#33291f'), stone = M('#66686a');
-    const box = (w, h, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; this.root.add(o); return o; };
-    for (let i = 0; i < 23; i++) box(1.94, 0.2, 35, i % 3 ? oak : pale, -22 + i * 2, -0.1, 0);
-    for (let i = 0; i < 14; i++) box(6.4, 0.18, 1.1, i % 2 ? oak : pale, 0, -0.1, 18.6 + i * 1.2);
-    for (const s of [-1, 1]) { for (let y = 0; y < 6; y++) box(0.35, 0.94, 35, y % 2 ? oak : dark, s * 23, 0.5 + y * 0.97, 0); for (let i = 0; i < 6; i++) box(17.5, 0.94, 0.35, i % 2 ? dark : oak, s * 14.3, 0.5 + i * 0.97, 17.6); }
-    for (let y = 0; y < 6; y++) box(46, 0.94, 0.35, y % 2 ? oak : dark, 0, 0.5 + y * 0.97, -17.3);
-    for (let i = 0; i < 5; i++) { const z = -14 + i * 7; for (const s of [-1, 1]) { box(0.55, 9, 0.55, dark, s * 9, 4.5, z); this.obstacles.push({ x: s * 9, z, r: 0.42, h: 9 }); const b = box(15.5, 0.4, 0.45, dark, s * 15.6, 7.6, z); b.rotation.z = -s * 0.24; const c = box(9.6, 0.4, 0.45, dark, s * 4.6, 10.6, z); c.rotation.z = -s * 0.3; } box(18.5, 0.4, 0.4, oak, 0, 8.8, z); }
-    // Hearth in the middle, with benches
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 0.6, 9), stone); h.position.set(0, 0.3, 3); this.root.add(h); this.obstacles.push({ x: 0, z: 3, r: 1.8, h: 0.8 });
-    this.hearth = []; for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.5, 5), new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffb347' : '#ff7a35' })); f.position.set(Math.cos(i * 1.3) * 0.5, 1.2, 3 + Math.sin(i * 1.3) * 0.5); this.root.add(f); this.hearth.push(f); }
-    for (const a of [0.8, 2.35, 3.95, 5.5]) box(3, 0.45, 0.7, pale, Math.cos(a) * 4.6, 0.25, 3 + Math.sin(a) * 4.6, -a + 1.57);
-    const light = (x, y, z, i, d) => { const l = new THREE.PointLight('#ffa557', i, d, 1.5); l.position.set(x, y, z); this.root.add(l); return l; }; this.fireLight = light(0, 3, 3, 70, 30); light(-15, 5, -9, 45, 24); light(15, 5, -9, 45, 24); light(0, 3.5, 27, 22, 16);
-    for (const [x, y, z] of [[-15, 5, -9], [15, 5, -9], [2.7, 3.5, 27]]) { const l = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshBasicMaterial({ color: '#ffd08a' })); l.position.set(x, y, z); this.root.add(l); if (z > 20) box(0.18, 3.6, 0.18, dark, x + 0.35, 1.7, z); }
-    // Weapon benches, trial ring, boat
-    box(13, 0.7, 0.9, dark, -14.5, 0.35, -15.8); box(0.9, 0.7, 11, dark, -21.6, 0.35, -8);
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; box(2.7, 0.14, 0.18, pale, 15 + Math.cos(a) * 5.2, 0.07, -9 + Math.sin(a) * 5.2, -a + 1.57); }
-    const boat = this.boat = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 5, 0, 6.283, 1.57, 1.57).scale(2.2, 1.4, 5.5), new THREE.MeshStandardMaterial({ color: '#4a3a2c', flatShading: true, side: THREE.DoubleSide })); boat.position.set(5.2, -0.3, 29); this.root.add(boat);
-    this.spots = [{ x: 0, z: 31, r: 5, kind: 'ferry', label: 'Board the ferry' }, { x: 15, z: -9, r: 3, kind: 'trial', label: 'Start the bell trial' }];
-    this.lampMat = stone;
-  }
-  update(dt, time, ...rest) { super.update(dt, time, ...rest); this.hearth.forEach((f, i) => f.scale.y = 0.8 + Math.sin(time * 9 + i * 2) * 0.25); this.fireLight.intensity = 70 + Math.sin(time * 11) * 7; this.boat.position.y = -0.3 + Math.sin(time) * 0.1; }
 }

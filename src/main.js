@@ -28,13 +28,14 @@ function newGame(o) { game?.dispose(); watch = null; ended = false; endRide(); k
 // The lift ride before a match. Any key or tap skips it.
 function endRide() { if (!ride) return; ride = 0; $('hud').style.visibility = $('touch').style.visibility = ''; show('ride', false); $('white').style.opacity = 0; }
 function beginRide() { if (calm) return; ascent ||= new Ascent(); ride = 0.0001; creak = 0; $('hud').style.visibility = $('touch').style.visibility = 'hidden'; $('rideT').textContent = touch ? 'Tap to skip' : 'Press space to skip'; show('ride'); }
-function start(hall) {
-  const practice = hall;
-  startAudio(); setVolume(save.vol); sfx('click'); newGame({ perks: hall ? [] : save.perks, mode: hall ? 'hall' : 'match' }); state = 'play'; ['menu', 'end', 'pause', 'watch'].forEach(i => show(i, false)); show('hud'); show('touch', touch); show('sky', !practice); show('aim'); $('feed').textContent = ''; $('count').textContent = practice ? '' : '6';
+// mode: 'hall' to walk the Concourse, 'launch' for the room before a match, 'match' for the match
+function start(mode, carry) {
+  const practice = mode !== 'match'; document.body.classList.toggle('bright', mode === 'hall');
+  startAudio(); setVolume(save.vol); sfx('click'); newGame({ perks: practice ? [] : save.perks, mode, carry }); state = 'play'; ['menu', 'end', 'pause', 'watch'].forEach(i => show(i, false)); show('hud'); show('touch', touch); show('sky', !practice); show('aim'); $('feed').textContent = ''; $('count').textContent = practice ? '' : '6';
   if (!practice) beginRide();
-  if (practice) banner('The ferry house. Try the weapons, then board the ferry on the jetty'); lock();
+  if (mode === 'hall') banner('The Concourse. Try the weapons, then take the pier to your launch room'); if (mode === 'launch') banner('Choose one thing to carry, then step into the riser'); lock();
 }
-function menu() { state = 'menu'; document.exitPointerLock?.(); newGame({ mode: 'menu' }); game.hour = 18.9; ['hud', 'touch', 'end', 'pause'].forEach(i => show(i, false)); show('menu'); drawMenu(); }
+function menu() { state = 'menu'; document.exitPointerLock?.(); newGame({ mode: 'menu' }); ['hud', 'touch', 'end', 'pause'].forEach(i => show(i, false)); show('menu'); drawMenu(); }
 function lock() { if (!touch) { try { $('view').requestPointerLock()?.catch?.(() => {}); } catch { /* look still works without the lock */ } } }
 function pause(on) { if (on && state === 'play') { state = 'pause'; $('p-title').textContent = 'Paused'; show('quit'); show('pause'); document.exitPointerLock?.(); atkHeld = guardHeld = false; keys.clear(); } else if (!on && state === 'pause') { state = 'play'; show('pause', false); lock(); } else if (!on) show('pause', false); }
 
@@ -51,7 +52,8 @@ const view = () => watch || game.player, dist = o => o ? Math.hypot(o.x - view()
 function onEvent(e, d) {
   if (state === 'menu' || !game && e !== 'sfx') return;
   if (e === 'sfx') sfx(d.name, dist(d.at)); else if (e === 'toast') toast(d); else if (e === 'banner') banner(d);
-  else if (e === 'board') setTimeout(() => start(false));
+  else if (e === 'board') setTimeout(() => start('launch'));
+  else if (e === 'rise') setTimeout(rise);
   else if (e === 'trial') { const best = d.won && (!save.bells || d.time < save.bells); if (d.won) { if (!save.bells) save.xp += 40; if (best) save.bells = d.time; store(); } sfx(d.won ? 'win' : 'lose'); banner(d.won ? `All 12 bells in ${d.time.toFixed(1)} seconds${best ? ', your best yet' : ''}` : `Out of time with ${d.hits} of 12 bells`); }
   else if (e === 'count') { $('count').textContent = d || ''; sfx(d ? 'tick' : 'go'); }
   else if (e === 'hitmark') { $('aim').classList.add('hit'); clearTimeout(timers.h); timers.h = setTimeout(() => $('aim').classList.remove('hit'), 110); }
@@ -69,7 +71,8 @@ function finish(won) {
 }
 function cycle(n) { const L = game.alive(); if (!L.length) return; const i = L.indexOf(watch); game.resting = false; watch = L[(i + n + L.length) % L.length]; $('w-name').textContent = watch.name; }
 
-$('play').onclick = $('again').onclick = () => start(false); $('practice').onclick = () => start(true); $('home').onclick = $('w-leave').onclick = $('quit').onclick = menu; $('resume').onclick = () => pause(false);
+const rise = () => { if (game.mode === 'launch') start('match', game.player.slots.find(s => s)); };
+$('play').onclick = $('again').onclick = () => start('launch'); $('practice').onclick = () => start('hall'); $('home').onclick = $('w-leave').onclick = $('quit').onclick = menu; $('resume').onclick = () => pause(false);
 $('open-set').onclick = () => { $('p-title').textContent = 'Settings'; show('quit', false); show('pause'); };
 $('spectate').onclick = () => { state = 'watch'; show('end', false); show('watch'); show('aim', false); cycle(1); }; $('w-prev').onclick = () => cycle(-1); $('w-next').onclick = () => cycle(1);
 for (const [id, k] of [['s-sens', 'sens'], ['s-vol', 'vol'], ['s-q', 'q']]) { $(id).value = save[k]; $(id).oninput = e => { save[k] = +e.target.value; store(); if (k === 'q') resize(); if (k === 'vol') setVolume(save.vol); }; }
@@ -109,8 +112,9 @@ const hold = (id, f) => { $(id).onpointerdown = () => f(true); $(id).onpointerup
 $('t-use').onclick = () => game.interact(); $('t-dodge').onclick = dodge; $('t-jump').onclick = () => jump = true; $('t-crouch').onclick = () => game.crouch(); $('t-rest').onclick = () => game.rest(); $('t-lamp').onclick = () => game.lit = !game.lit; $('t-pause').onclick = () => pause(true);
 
 function drawHud(dt) {
+  if (game.mode === 'launch' && game.time > 45) { rise(); return; }
   const p = game.player, v = view(), G = (id, t) => { const e = $(id); if (e._t !== t) { e._t = t; e.innerHTML = t; } };
-  G('alive', game.practice ? (game.trial ? `${game.trial.hits} of 12 bells, ${Math.max(0, Math.ceil(game.trial.t))}s` : 'Ferry house') : `${game.alive().length} still lit`);
+  G('alive', game.practice ? (game.trial ? `${game.trial.hits} of 12 bells, ${Math.max(0, Math.ceil(game.trial.t))}s` : game.mode === 'launch' ? `Launch in ${Math.max(0, Math.ceil(45 - game.time))}` : 'Concourse') : `${game.alive().length} still lit`);
   for (const k of ['hp', 'stam', 'food', 'water']) $('v-' + k).style.width = clamp(k === 'hp' ? p.hp / p.max * 100 : p[k], 0, 100) + '%';
   $('red').style.opacity = Math.max(p.alive && p.hp < 28 && !game.practice ? 0.4 : 0, $('red').style.opacity - dt * 1.6); show('vitals', p.alive); $('sleep').style.opacity = game.resting ? 0.86 : 0; for (const k of ['v-food', 'v-water']) $(k).closest('div').hidden = game.practice; show('bag', p.alive); show('held', p.alive);
   G('mood', [game.hidden(p) ? 'Hidden' : p.crouch && 'Crouching', !game.lit && 'Lantern shuttered', p.tired > 60 && 'Tired', p.bleed > 0 && 'Bleeding', p.depth > 1.1 && 'Drowning', p.cold ? 'Cold' : p.wet > 0.4 && 'Wet', p.warm && 'Warm', p.food < 25 && 'Hungry', p.water < 25 && 'Thirsty'].filter(Boolean).join(', '));
@@ -122,18 +126,19 @@ function drawHud(dt) {
     G('skyT', game.blaze ? 'Moor fire' : game.stormOn ? 'Storm' : game.fog ? 'Fog' : day ? 'Day' : 'Night'); G('clock', `${H % 12 || 12}:${String((game.hour % 1) * 60 / 10 | 0)}0 ${H < 12 ? 'am' : 'pm'}`);
   }
   const marks = [['N', Math.PI * 0, 1], ['E', -Math.PI / 2, 1], ['S', Math.PI, 1], ['W', Math.PI / 2, 1]], to = (o, s, c) => marks.push([s, Math.atan2(v.x - o.x, v.z - o.z), 0, c]);
-  if (Math.hypot(v.x, v.z) > 20) to({ x: 0, z: 0 }, 'Lamp', '#ffc14d'); game.drops?.forEach(c => { if (!c.open) to(c, 'Barrel', '#ff9a78'); });
+  if (game.practice) game.world.spots.forEach(s => to(s, { ferry: 'Launch rooms', trial: 'Bell trial', riser: 'Riser' }[s.kind], '#ffc79a')); else if (Math.hypot(v.x, v.z) > 20) to({ x: 0, z: 0 }, 'Lamp', '#ffc14d'); game.drops?.forEach(c => { if (!c.open) to(c, 'Barrel', '#ff9a78'); });
   if (p.alive && p.perks.includes('ear')) game.actors.forEach(a => { if (a !== p && a.alive && !a.dummy && dist(a) < 38) to(a, '●', a.crab ? '#7fe0dc' : '#ff6b4a'); });
+  for (const m of marks) if (m[2] && marks.some(o => !o[2] && Math.abs(Math.atan2(Math.sin(o[1] - m[1]), Math.cos(o[1] - m[1]))) < 0.32)) m[1] = NaN; // a place name hides the compass letter under it
   const W = $('compass').clientWidth; G('compass', marks.map(([s, a, , c]) => { let q = game.camYaw - a; q = Math.atan2(Math.sin(q), Math.cos(q)); return Math.abs(q) < 1.3 ? `<span style="left:${(W / 2 + q * W / 2.2).toFixed(0)}px;color:${c || 'inherit'}">${s}</span>` : ''; }).join(''));
 }
 
 function camera(dt) {
   const G = game, W = G.world;
-  if (state === 'menu') { menuT += dt * (calm ? 0 : 0.03); const a = menuT + 2.2, mx = Math.sin(a) * 34, mz = Math.cos(a) * 34; focus.set(0, 13, 0); cam.position.set(mx, Math.max(W.height(mx, mz), 0) + 3.4, mz); cam.lookAt(-Math.cos(a) * 12, 21, Math.sin(a) * 12); lamp.intensity = 0; return; }
+  if (state === 'menu') { menuT += dt * (calm ? 0 : 0.03); const a = Math.sin(menuT * 2) * 0.35; focus.set(0, 0, 0); cam.position.set(6 + a * 8, 3.6, 16); cam.lookAt(-5.5 + a * 3, 4.6, -6); lamp.intensity = 0; return; }
   const v = view(); if (watch && !calm) G.camYaw += dt * 0.12; if (watch) G.camPitch = lerp(G.camPitch, -0.25, dt);
   focus.set(v.x, v.y, v.z); const y = G.camYaw, pt = G.camPitch, s = watch ? 0 : 0.7, D = watch ? 7 : 4.3; G.focus = v; look.set(v.x + Math.cos(y) * s, v.y + 1.85 - (v.low || 0) * 0.5, v.z - Math.sin(y) * s);
   const fx = -Math.sin(y) * Math.cos(pt), fy = Math.sin(pt), fz = -Math.cos(y) * Math.cos(pt); let d = D;
-  for (let i = 1; i <= 12; i++) { const q = i / 12 * D, x = look.x - fx * q, z = look.z - fz * q, Y = look.y - fy * q; if (Y < Math.max(W.height(x, z), W.tide) + 0.35 || W.obstacles.some(o => Math.abs(o.x - x) < 5 && o.r > 0.6 && Math.hypot(o.x - x, o.z - z) < o.r + 0.2 && Y < W.height(o.x, o.z) + o.h)) { d = Math.max(0.9, q - D / 12); break; } }
+  for (let i = 1; i <= 12; i++) { const q = i / 12 * D, x = look.x - fx * q, z = look.z - fz * q, Y = look.y - fy * q; if ((W.inside && !W.inside(x, z)) || Y < Math.max(W.height(x, z), W.tide) + 0.35 || W.obstacles.some(o => Math.abs(o.x - x) < 5 && o.r > 0.6 && Math.hypot(o.x - x, o.z - z) < o.r + 0.2 && Y < W.height(o.x, o.z) + o.h)) { d = Math.max(0.9, q - D / 12); break; } }
   G.camD = lerp(G.camD ?? D, d, Math.min(1, dt * (d < (G.camD ?? D) ? 25 : 5))); d = G.camD; camPos.set(look.x - fx * d, look.y - fy * d, look.z - fz * d); shake = Math.max(0, shake - dt * 1.6); if (shake) camPos.add(ray.set(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(shake * 0.5));
   cam.position.copy(camPos); cam.lookAt(camPos.x + fx * 10, camPos.y + fy * 10, camPos.z + fz * 10);
   lamp.position.set(v.x - Math.cos(y) * 0.6, v.y + 1.5, v.z + Math.sin(y) * 0.6); lamp.intensity = v.alive && (watch || G.lit) ? (G.hour > 19 || G.hour < 7 ? 15 : 4) * (0.4 + 0.6 * v.hp / v.max) : 0;
@@ -143,7 +148,7 @@ let last = performance.now(), stormSet = -1;
 function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(0.1, (now - last) / 1000); last = now; if (document.hidden) return;
   if (ride && state !== 'menu') {
-    if (state === 'play') { ride += real; if (ride > creak) { creak = ride + 0.55; sfx('creak'); } }
+    if (state === 'play') { ride += real; if (ride > creak) { creak = ride + 0.4; sfx('hum'); } }
     $('white').style.opacity = ascent.pose(cam, Math.min(1, ride / RIDE), now / 1000); renderer.render(ascent.scene, cam); if (ride >= RIDE) endRide(); return;
   }
   if (state === 'play' || state === 'watch' || state === 'end') {

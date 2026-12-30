@@ -54,10 +54,11 @@ export function placeArm(a) {
   const bend = Math.sqrt(Math.max(0, 0.16 - Math.min(d, max) ** 2 / 4)); B.copy(a.sh).add(h).multiplyScalar(0.5); B.x += a.s * bend * 0.55; B.y -= bend * 0.75; B.z += bend * 0.3; bone(a.up, a.sh, B); bone(a.low, B, h);
 }
 
+// A training frame: a porcelain torso floating over a copper foot
 export function buildStraw() {
-  const g = new THREE.Group(), add = adder(g), straw = M('#b99a5c'), wood = M('#4b3a2c');
-  add(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 5), wood, 0, 0.95, 0); add(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 5).rotateZ(1.57), wood, 0, 1.35, 0);
-  add(new THREE.CylinderGeometry(0.3, 0.2, 0.85, 8), straw, 0, 1.12, 0); add(new THREE.SphereGeometry(0.2, 7, 6), M('#8d7a5a'), 0, 1.78, 0); for (const y of [0.9, 1.3]) add(new THREE.TorusGeometry(0.28, 0.03, 4, 9).rotateX(1.57), M('#8e3426'), 0, y, 0);
+  const g = new THREE.Group(), add = adder(g), S = (c, e) => { const m = M(c, e); m.flatShading = false; m.roughness = 0.4; return m; }, pearl = S('#ece7df'), copper = S('#b8704a');
+  add(new THREE.CylinderGeometry(0.3, 0.42, 0.12, 6), copper, 0, 0.06, 0); add(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 6), copper, 0, 0.45, 0);
+  add(new THREE.LatheGeometry([[0.02, 0.72], [0.2, 0.85], [0.33, 1.25], [0.2, 1.52], [0.02, 1.58]].map(p => new THREE.Vector2(...p)), 14), pearl, 0, 0, 0); add(new THREE.SphereGeometry(0.17, 12, 9).scale(0.9, 1.15, 0.9), pearl, 0, 1.84, 0); for (const [y, r] of [[1.02, 0.3], [1.36, 0.33]]) add(new THREE.TorusGeometry(r, 0.02, 5, 20).rotateX(1.57), S('#7fe3d8', 1), 0, y, 0);
   return { g, simple: true };
 }
 export function buildBell() {

@@ -1,6 +1,7 @@
 // The match itself: castaways, combat, AI, stealth, hazards and events. Runs without rendering, so tests can step it.
 import * as THREE from 'three';
-import { World, Hall, clamp, lerp } from './world.js';
+import { World, clamp, lerp } from './world.js';
+import { Hall, LaunchRoom } from './station.js';
 import { ITEMS, WEAPONS, RANK, itemMesh } from './items.js';
 import { buildPerson, buildStraw, buildBell, buildBeast, placeArm, glowTexture } from './people.js';
 
@@ -14,8 +15,8 @@ const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Mat
 
 export class Game {
   // on(event, data) tells the interface what happened
-  constructor(scene, { seed, perks = [], mode = 'match', name = 'You' }, on = () => {}) {
-    this.scene = scene; this.on = on; const practice = mode !== 'match'; this.mode = mode; this.practice = practice; this.world = mode === 'hall' ? new Hall(scene, seed) : new World(scene, seed); this.rng = this.world.rng;
+  constructor(scene, { seed, perks = [], mode = 'match', carry = null, name = 'You' }, on = () => {}) {
+    this.scene = scene; this.on = on; const practice = mode !== 'match'; this.mode = mode; this.practice = practice; this.world = mode === 'launch' ? new LaunchRoom(scene, seed) : mode !== 'match' ? new Hall(scene, seed) : new World(scene, seed); this.rng = this.world.rng;
     this.root = new THREE.Group(); scene.add(this.root);
     this.time = 0; this.count = practice ? 0 : 6; this.actors = []; this.pickups = []; this.crates = []; this.shots = []; this.fires = []; this.traps = []; this.bits = []; this.risers = [];
     this.storm = 0; this.stormOn = false; this.flash = 0; this.hour = mode === 'hall' ? 20 : 9; this.over = false; this.fog = false; this.blaze = null; this.lit = true; this.trial = null; this.events = practice ? [] : [...EVENTS];
@@ -26,14 +27,14 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const a = off + i / n * 6.283; let r = 175; while (r > 60 && this.world.height(Math.cos(a) * r, Math.sin(a) * r) < 0.7) r -= 1;
       this.addActor(i ? names[i - 1] : name, i ? COATS[(i - 1) % 15] : '#a3452c', Math.cos(a) * r, Math.sin(a) * r, i === 0);
-      if (mode === 'match') this.addWell(Math.cos(a) * r, Math.sin(a) * r, a);
+      if (mode === 'match') this.addHatch(Math.cos(a) * r, Math.sin(a) * r, a);
     }
     const p = this.player = this.actors[0];
     p.perks = perks; if (perks.includes('wick')) p.hp = p.max = 120;
     if (perks.includes('packed')) { p.slots[4] = { id: 'fruit', n: 2 }; p.slots[5] = { id: 'flask', n: 3 }; }
-    if (mode === 'hall') this.setupHall(); else if (mode === 'match') this.placeCrates(); else p.m.g.visible = false;
+    if (mode === 'match') { this.placeCrates(); if (carry) p.slots[3] = { ...carry }; } else if (mode === 'launch') this.setupLaunch(); else { this.setupHall(); p.m.g.visible = mode === 'hall'; }
     p.yaw = Math.atan2(p.x, p.z);
-    this.camYaw = p.yaw; this.camPitch = mode === 'hall' ? -0.05 : -0.12;
+    this.camYaw = p.yaw; this.camPitch = practice ? -0.05 : -0.12;
   }
 
   addActor(name, color, x, z, isPlayer = false, m = buildPerson(color, isPlayer ? 5 : this.actors.length * 7 + (this.rng() * 5 | 0))) {
@@ -43,20 +44,24 @@ export class Game {
     this.actors.push(a); return a;
   }
 
-  // The old well each person is winched out of: a ring of stones under a timber frame.
-  addWell(x, z, a) {
-    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true }), stone = this.wellStone ||= M('#6b6d69'), wood = this.wellWood ||= M('#5a4230'), box = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-    for (let i = 0; i < 11; i++) { const q = i / 11 * 6.283; box(0.85, 0.34, 0.4, stone, Math.cos(q) * 1.6, 0.06, Math.sin(q) * 1.6).rotation.y = -q + 1.571; }
-    for (let i = -2; i <= 2; i++) box(0.5, 0.06, 2 * Math.sqrt(2 - (i * 0.53) ** 2), wood, i * 0.53, 0.02, 0);
-    for (const s of [-1, 1]) box(0.17, 3.3, 0.17, wood, s * 1.85, 1.5, 0); box(4.1, 0.2, 0.2, wood, 0, 3.15, 0); const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 8).rotateZ(1.571), wood); drum.position.y = 2.85; drum.castShadow = true; g.add(drum);
-    g.position.set(x, this.world.height(x, z), z); g.rotation.y = -a + 1.571; this.root.add(g);
+  // Where the riser surfaces: a hexagonal plate with its hatch petals folded back onto the heather.
+  addHatch(x, z, a) {
+    const g = new THREE.Group(), copper = this.hatchA ||= new THREE.MeshStandardMaterial({ color: '#b8704a', metalness: 0.25, roughness: 0.35 }), pearl = this.hatchB ||= new THREE.MeshStandardMaterial({ color: '#cfcac2', roughness: 0.5, side: THREE.DoubleSide }), glow = this.hatchC ||= new THREE.MeshBasicMaterial({ color: '#7fe3d8' });
+    const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.receiveShadow = true; g.add(o); return o; }; add(new THREE.CylinderGeometry(1.45, 1.55, 0.3, 6), copper, -0.12); add(new THREE.RingGeometry(1.2, 1.27, 6).rotateX(-Math.PI / 2), glow, 0.045);
+    for (let i = 0; i < 6; i++) { const q = i / 6 * 6.283 + 0.5236, p = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.35, 3).scale(1, 1, 0.12), pearl); p.rotation.set(1.28, q, 0, 'YXZ'); p.position.set(Math.sin(q) * 1.95, 0.14, Math.cos(q) * 1.95); p.castShadow = true; g.add(p); }
+    g.position.set(x, this.world.height(x, z), z); g.rotation.y = -a; this.root.add(g);
+  }
+
+  setupLaunch() {
+    const p = this.player; p.x = 0; p.z = 4.6; p.y = 0; ['fruit', 'flask', 'oil', 'kindling', 'urchin'].forEach((id, i) => this.drop({ id, n: id === 'flask' ? 3 : 1 }, -5.6, -1.7 + i * 1.1, true, 0.7));
+    const g = this.addActor('Attendant', '#e6ded2', 3.4, -3.2); g.guest = true; g.home = [3.4, -3.2]; g.yaw = Math.PI * 0.8;
   }
 
   setupHall() {
     const p = this.player; p.x = 0; p.z = 12; p.y = 0; p.slots.fill(null);
     [...WEAPONS, 'shot', 'urchin'].forEach((id, i) => this.drop({ id, n: id === 'shot' ? 40 : id === 'sling' ? 20 : id === 'urchin' ? 3 : 1 }, -20 + i * 2.2, -15.6, true, 0.7));
     ['fruit', 'flask', 'oil', 'kindling'].forEach((id, i) => this.drop({ id, n: id === 'flask' ? 3 : 1 }, -21.5, -11.5 + i * 2.4, true, 0.7));
-    const straw = (x, z, slide = 0) => { const d = this.addActor('Straw target', '', x, z, false, buildStraw()); d.dummy = true; d.max = d.hp = 80; d.yaw = Math.PI; d.home = [x, z]; d.slide = slide; };
+    const straw = (x, z, slide = 0) => { const d = this.addActor('Training frame', '', x, z, false, buildStraw()); d.dummy = true; d.max = d.hp = 80; d.yaw = Math.PI; d.home = [x, z]; d.slide = slide; };
     straw(-17, -7); straw(-14, -8.5); straw(-11.5, -6.5); straw(-15.5, -4.5); straw(-19, -1, 1); straw(-14, 2, 2); straw(-18, 5, 3);
     [[4.6, 6.2], [-3.2, 6.2], [-3.4, -0.4], [12, 9], [14, 10], [18, 3], [11, -15], [-9, 14], [-11, 13.5]].forEach(([x, z], i) => { const g = this.addActor(NAMES[i], COATS[i], x, z); g.guest = true; g.home = [x, z]; g.yaw = i < 3 ? Math.atan2(x, z - 3) : this.rng() * 6.283; });
   }
@@ -153,9 +158,9 @@ export class Game {
   interact() {
     const t = this.nearest(), p = this.player; if (!t || this.count > 0) return;
     if (t.kind === 'crate') this.openCrate(t.o, p);
-    else if (t.kind === 'ferry') this.on('board'); else if (t.kind === 'trial') this.startTrial();
+    else if (t.kind === 'ferry') this.on('board'); else if (t.kind === 'riser') this.on('rise'); else if (t.kind === 'trial') this.startTrial();
     else if (t.kind === 'spring') { p.water = 100; p.slots.forEach(s => { if (s?.id === 'flask') s.n = 3; }); this.on('sfx', { name: 'eat' }); this.on('toast', 'Flasks full'); }
-    else if (this.give(p, t.o.it)) { if (WEAPONS.includes(t.o.it.id) && !WEAPONS.includes(p.slots[p.sel]?.id)) p.sel = p.slots.findIndex(s => s?.id === t.o.it.id); this.on('sfx', { name: 'pick' }); if (!t.o.keep) this.removePickup(t.o); }
+    else if ((this.mode === 'launch' && p.slots.fill(null), this.give(p, t.o.it))) { if (this.mode === 'launch') this.on('toast', `You will carry the ${ITEMS[t.o.it.id].name.toLowerCase()}`); if (WEAPONS.includes(t.o.it.id) && !WEAPONS.includes(p.slots[p.sel]?.id)) p.sel = p.slots.findIndex(s => s?.id === t.o.it.id); this.on('sfx', { name: 'pick' }); if (!t.o.keep) this.removePickup(t.o); }
     else this.on('toast', 'Satchel full. Press G to drop something');
   }
   removePickup(k) { this.root.remove(k.w); this.pickups.splice(this.pickups.indexOf(k), 1); }

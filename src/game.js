@@ -26,7 +26,7 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const a = off + i / n * 6.283; let r = 175; while (r > 60 && this.world.height(Math.cos(a) * r, Math.sin(a) * r) < 0.7) r -= 1;
       this.addActor(i ? names[i - 1] : name, i ? COATS[(i - 1) % 15] : '#a3452c', Math.cos(a) * r, Math.sin(a) * r, i === 0);
-      if (mode === 'match') this.addCanoe(Math.cos(a) * (r + 3), Math.sin(a) * (r + 3), a);
+      if (mode === 'match') this.addWell(Math.cos(a) * r, Math.sin(a) * r, a);
     }
     const p = this.player = this.actors[0];
     p.perks = perks; if (perks.includes('wick')) p.hp = p.max = 120;
@@ -43,9 +43,13 @@ export class Game {
     this.actors.push(a); return a;
   }
 
-  addCanoe(x, z, a) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4, 0, 6.283, 1.57, 1.57).scale(0.9, 0.7, 2.4), new THREE.MeshStandardMaterial({ color: '#8a5340', flatShading: true, side: THREE.DoubleSide }));
-    m.position.set(x, Math.max(0.35, this.world.height(x, z) + 0.6), z); m.rotation.y = -a + 1.57; m.castShadow = true; this.root.add(m);
+  // The old well each person is winched out of: a ring of stones under a timber frame.
+  addWell(x, z, a) {
+    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true }), stone = this.wellStone ||= M('#6b6d69'), wood = this.wellWood ||= M('#5a4230'), box = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    for (let i = 0; i < 11; i++) { const q = i / 11 * 6.283; box(0.85, 0.34, 0.4, stone, Math.cos(q) * 1.6, 0.06, Math.sin(q) * 1.6).rotation.y = -q + 1.571; }
+    for (let i = -2; i <= 2; i++) box(0.5, 0.06, 2 * Math.sqrt(2 - (i * 0.53) ** 2), wood, i * 0.53, 0.02, 0);
+    for (const s of [-1, 1]) box(0.17, 3.3, 0.17, wood, s * 1.85, 1.5, 0); box(4.1, 0.2, 0.2, wood, 0, 3.15, 0); const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 8).rotateZ(1.571), wood); drum.position.y = 2.85; drum.castShadow = true; g.add(drum);
+    g.position.set(x, this.world.height(x, z), z); g.rotation.y = -a + 1.571; this.root.add(g);
   }
 
   setupHall() {

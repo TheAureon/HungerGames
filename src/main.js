@@ -1,6 +1,7 @@
 // Input, camera, interface and saved progress.
 import * as THREE from 'three';
 import { Game } from './game.js';
+import { Ascent, RIDE } from './ascent.js';
 import { ITEMS, PERKS, ICONS } from './items.js';
 import { clamp, lerp } from './world.js';
 import { startAudio, setVolume, setStorm, sfx } from './audio.js';
@@ -19,13 +20,18 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRati
 addEventListener('resize', resize); resize();
 
 let game, state = 'menu', watch = null, shake = 0, menuT = 0, touch = false, touchRun = false, ended = false, timers = {};
+let ascent = null, ride = 0, creak = 0;
 const keys = new Set(), move = { x: 0, z: 0 }; let atkHeld = false, guardHeld = false, jump = false;
 const camPos = new THREE.Vector3(), look = new THREE.Vector3(), focus = new THREE.Vector3(), ray = new THREE.Vector3();
 
-function newGame(o) { game?.dispose(); watch = null; ended = false; keys.clear(); atkHeld = guardHeld = false; move.x = move.z = 0; game = new Game(scene, { seed: Math.random() * 1e9 | 0, ...o }, onEvent); window.__game = game; }
+function newGame(o) { game?.dispose(); watch = null; ended = false; endRide(); keys.clear(); atkHeld = guardHeld = false; move.x = move.z = 0; game = new Game(scene, { seed: Math.random() * 1e9 | 0, ...o }, onEvent); window.__game = game; }
+// The lift ride before a match. Any key or tap skips it.
+function endRide() { if (!ride) return; ride = 0; $('hud').style.visibility = $('touch').style.visibility = ''; show('ride', false); $('white').style.opacity = 0; }
+function beginRide() { if (calm) return; ascent ||= new Ascent(); ride = 0.0001; creak = 0; $('hud').style.visibility = $('touch').style.visibility = 'hidden'; $('rideT').textContent = touch ? 'Tap to skip' : 'Press space to skip'; show('ride'); }
 function start(hall) {
   const practice = hall;
   startAudio(); setVolume(save.vol); sfx('click'); newGame({ perks: hall ? [] : save.perks, mode: hall ? 'hall' : 'match' }); state = 'play'; ['menu', 'end', 'pause', 'watch'].forEach(i => show(i, false)); show('hud'); show('touch', touch); show('sky', !practice); show('aim'); $('feed').textContent = ''; $('count').textContent = practice ? '' : '6';
+  if (!practice) beginRide();
   if (practice) banner('The ferry house. Try the weapons, then board the ferry on the jetty'); lock();
 }
 function menu() { state = 'menu'; document.exitPointerLock?.(); newGame({ mode: 'menu' }); game.hour = 18.9; ['hud', 'touch', 'end', 'pause'].forEach(i => show(i, false)); show('menu'); drawMenu(); }
@@ -81,6 +87,7 @@ const dodge = () => { const w = wish(); game.dodge(game.player, w.x, w.z); };
 
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { if (state === 'pause') pause(false); else pause(true); return; }
+  if (ride && state === 'play') { if (e.code === 'Space') { e.preventDefault(); endRide(); } return; }
   if (state !== 'play') return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
   keys.add(e.code); if (e.code === 'Space') jump = true; else if (e.code === 'KeyE') game.interact(); else if (e.code === 'KeyQ') dodge(); else if (e.code === 'KeyG') game.dropHeld(); else if (e.code === 'KeyC') game.crouch(); else if (e.code === 'KeyR') game.rest(); else if (e.code === 'KeyF') { game.lit = !game.lit; sfx('click'); } else if (/^Digit[1-6]$/.test(e.code)) slot(+e.code[5] - 1);
 });
@@ -88,7 +95,7 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 document.addEventListener('pointerlockchange', () => { if (!locked() && state === 'play' && hadLock) pause(true); hadLock = locked(); }); let hadLock = false;
 $('view').addEventListener('mousedown', e => { if (state !== 'play' || touch) return; if (!locked()) lock(); if (e.button === 0) atkHeld = true; if (e.button === 2) guardHeld = true; });
 addEventListener('mouseup', e => { if (e.button === 0) atkHeld = false; if (e.button === 2) guardHeld = false; });
-addEventListener('mousemove', e => { if (state === 'play' && !touch) turnCam(clamp(e.movementX, -200, 200), clamp(e.movementY, -200, 200)); });
+addEventListener('mousemove', e => { if (state === 'play' && !touch && !ride) turnCam(clamp(e.movementX, -200, 200), clamp(e.movementY, -200, 200)); });
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (state === 'play' && Math.abs(e.deltaY) > 4 && performance.now() - (timers.w || 0) > 90) { timers.w = performance.now(); slot(game.player.sel + Math.sign(e.deltaY)); } }, { passive: true });
 
 // Touch
@@ -135,6 +142,10 @@ function camera(dt) {
 let last = performance.now(), stormSet = -1;
 function frame(now) {
   requestAnimationFrame(frame); const real = Math.min(0.1, (now - last) / 1000); last = now; if (document.hidden) return;
+  if (ride && state !== 'menu') {
+    if (state === 'play') { ride += real; if (ride > creak) { creak = ride + 0.55; sfx('creak'); } }
+    $('white').style.opacity = ascent.pose(cam, Math.min(1, ride / RIDE), now / 1000); renderer.render(ascent.scene, cam); if (ride >= RIDE) endRide(); return;
+  }
   if (state === 'play' || state === 'watch' || state === 'end') {
     const p = game.player; if (keys.has('ArrowLeft')) game.camYaw += real * 2.2; if (keys.has('ArrowRight')) game.camYaw -= real * 2.2;
     const span = real * (game.resting ? 5 : 1), n = Math.max(1, Math.ceil(span / 0.034)), dt = span / n;
@@ -144,4 +155,5 @@ function frame(now) {
   if (state !== 'pause') { camera(real); game.world.update(real, now / 1000, game.hour, game.storm, focus, calm ? 0 : game.flash); }
   renderer.render(scene, cam);
 }
-window.__ew = { start, menu, state: () => state, Game, scene, THREE }; menu(); requestAnimationFrame(frame);
+$('ride').onclick = () => { if (state === 'play') { lock(); endRide(); } };
+window.__ew = { start, menu, skip: endRide, ride: t => t ? ride = t : ride, state: () => state, Game, scene, THREE }; menu(); requestAnimationFrame(frame);

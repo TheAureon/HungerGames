@@ -4,6 +4,8 @@ An original last-one-standing survival game that runs in the browser. Sixteen pe
 
 Crouch in thickets to hide, follow footprints, shutter your lantern at night, and rest when nobody is near. Fog, storms, moor fires and thornbacks push people together. The ferry house is a place to try weapons and the bell trial before a match.
 
+Each match opens with a ride up an old stone well on a wooden lift (`src/ascent.js`).
+
 ## Play
 
 Open `dist/index.html` in a browser. It is one self-contained file.

@@ -60,6 +60,8 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--ink);color:var(--plum);bor
 #bag small{position:absolute;font:700 13px Figtree,sans-serif;right:-1px;bottom:-3px;background:var(--ink);color:var(--plum);border-radius:8px;padding:0 5px;text-shadow:none}#bag em{position:absolute;left:4px;top:-5px;font:700 13px Figtree,sans-serif}
 #held{position:absolute;right:16px;bottom:80px;text-align:right;font-weight:700}#held span{display:block;font-weight:500;font-size:14px}
 #red{position:absolute;inset:0;opacity:0;background:radial-gradient(transparent 45%,rgba(214,40,40,.75))}
+#ride{position:fixed;inset:0;z-index:3;display:grid;place-items:end center;padding:28px;font-weight:700;text-shadow:0 1px 3px #000}
+#white{position:fixed;inset:0;z-index:4;pointer-events:none;background:#eef2ea;opacity:0;transition:opacity .7s}#ride:not([hidden])+#white{transition:none}
 #watch{position:absolute;bottom:24px;left:50%;translate:-50%;pointer-events:auto;background:var(--panel);border-radius:16px;padding:10px 12px;flex-wrap:nowrap;white-space:nowrap}
 #touch{position:fixed;inset:0;z-index:3;pointer-events:none}#touch>*{pointer-events:auto;position:absolute;touch-action:none}
 #stick{left:18px;bottom:130px;width:120px;height:120px;border-radius:50%;background:rgba(24,31,28,.5)}#stick i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--ink);opacity:.8}
@@ -82,6 +84,7 @@ kbd{font:700 14px Figtree,sans-serif;background:var(--ink);color:var(--plum);bor
   <div id="held"></div><div id="bag"></div>
   <div id="watch" class="row" hidden><button id="w-prev" aria-label="Previous castaway">‹</button><b id="w-name"></b><button id="w-next" aria-label="Next castaway">›</button><button id="w-leave">Leave</button></div>
 </div>
+<div id="ride" hidden><span id="rideT"></span></div><div id="white"></div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="t-atk" style="right:20px;bottom:150px;width:78px;height:78px;background:var(--coral);color:#1a1410">Strike</button><button id="t-guard" style="right:108px;bottom:130px">Guard</button><button id="t-use" style="right:104px;bottom:204px">Take</button><button id="t-dodge" style="right:20px;bottom:242px">Dodge</button><button id="t-jump" style="right:88px;bottom:278px">Jump</button><button id="t-crouch" style="right:176px;bottom:200px;width:54px;height:54px">Hide</button><button id="t-rest" style="right:16px;top:262px;width:48px;height:48px">Rest</button><button id="t-lamp" style="right:16px;top:318px;width:48px;height:48px">Lamp</button><button id="t-pause" style="right:16px;top:206px;width:48px;height:48px">Menu</button></div>
 <section id="menu" class="screen"><div>
   <h1>Emberwake</h1>

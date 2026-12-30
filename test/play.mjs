@@ -29,7 +29,9 @@ async function match(i) {
   console.log('match', i, JSON.stringify(r)); assert(r.end, 'match must end'); assert(r.time > 400 && r.out90 >= 10, 'matches should not burn out early'); assert.equal(r.bad, 0); assert.deepEqual(p.errs, []); await p.close();
 }
 async function live() { // the real page, played with real keys, and pictures along the way
-  const p = await open(); await p.click('#play'); await p.waitForTimeout(1500); await snap(p, 'start');
+  const p = await open(); await p.click('#play'); await p.waitForTimeout(300);
+  for (const [t, n] of [[0.6, 'ride1'], [4.5, 'ride2'], [7.2, 'ride3']]) { await p.evaluate(t => window.__ew.ride(t), t); await p.waitForTimeout(250); await snap(p, n); assert(await p.evaluate(() => window.__game.time === 0 && window.__game.count === 6), 'the match waits for the ride'); }
+  await p.evaluate(() => window.__ew.ride(8.95)); await p.waitForFunction(() => !window.__ew.ride()); assert(!await p.isVisible('#ride')); await p.waitForTimeout(1000); await snap(p, 'start');
   await p.evaluate(() => { const g = window.__game; g.count = 0.01; g.player.max = g.player.hp = 1e5; g.player.slots[0] = { id: 'maul', n: 1 }; }); await p.waitForTimeout(500);
   const z = await p.evaluate(() => [window.__game.player.x, window.__game.player.z]); await p.keyboard.down('KeyW'); await p.waitForTimeout(1800); await p.keyboard.up('KeyW');
   const y = await p.evaluate(() => [window.__game.player.x, window.__game.player.z]); assert(Math.hypot(z[0] - y[0], z[1] - y[1]) > 1.5, 'W moves the player');
@@ -42,7 +44,7 @@ async function live() { // the real page, played with real keys, and pictures al
 }
 async function phone() {
   const p = await open({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }); await p.waitForTimeout(500); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await snap(p, 'phone-menu');
-  await p.tap('#play'); await p.waitForTimeout(1500); assert(await p.isVisible('#stick')); await snap(p, 'phone'); assert.deepEqual(p.errs, []); await p.close();
+  await p.tap('#play'); await p.waitForTimeout(400); await p.tap('#ride'); await p.waitForTimeout(1200); assert(await p.isVisible('#stick')); await snap(p, 'phone'); assert.deepEqual(p.errs, []); await p.close();
 }
 const res = await Promise.allSettled([controls(), live(), phone(), match(1), match(2), match(3)]); await b.close();
 const bad = res.filter(r => r.status === 'rejected'); bad.forEach(r => console.error(r.reason)); console.log(bad.length ? `${bad.length} failed` : 'All checks passed'); process.exit(bad.length ? 1 : 0);

@@ -31,6 +31,7 @@ function burst(freq, dur, gain) {
 const SCALE = [146.8, 174.6, 196, 233.1, 261.6, 293.7, 349.2];
 function phrase() { if (ctx.state !== 'running') return; for (let i = 0, t = 0; i < 4; i++, t += 0.45 + Math.random() * 0.9) { const f = SCALE[Math.random() * 7 | 0]; tone(f, f * 0.998, 2.4, 'triangle', 0.045, t); } }
 const FX = {
+  creak: () => { burst(240 + Math.random() * 160, 0.22, 0.3); tone(95 + Math.random() * 30, 70, 0.3, 'sawtooth', 0.035); },
   swing: () => burst(1500, 0.14, 0.22), hit: () => { burst(500, 0.12, 0.6); tone(160, 60, 0.14, 'square', 0.16); }, block: () => { tone(900, 500, 0.12, 'triangle', 0.3); burst(3000, 0.08, 0.3); },
   parry: () => { tone(1300, 1900, 0.3, 'triangle', 0.3); tone(650, 950, 0.3, 'sine', 0.2); }, hurt: () => { tone(220, 90, 0.2, 'sawtooth', 0.18); burst(300, 0.15, 0.5); }, shoot: () => tone(700, 200, 0.15, 'triangle', 0.25),
   pick: () => { tone(520, 780, 0.09, 'triangle', 0.2); }, open: () => { burst(700, 0.18, 0.4); tone(300, 450, 0.15, 'triangle', 0.15); }, eat: () => burst(900, 0.12, 0.35), heal: () => { tone(400, 600, 0.3, 'sine', 0.2); tone(600, 900, 0.35, 'sine', 0.14, 0.1); },
